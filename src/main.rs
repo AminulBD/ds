@@ -603,7 +603,7 @@ async fn run() -> Result<()> {
     let results: Vec<CheckResult> = results.into_iter().map(|(_, r)| r).collect();
 
     if json {
-        println!("{}", serde_json::to_string_pretty(&results)?);
+        println!("{}", to_json(&results, available_only)?);
     }
 
     // Saving is opt-in; asking for a directory or an append is asking to save.
@@ -625,6 +625,16 @@ async fn run() -> Result<()> {
         std::process::exit(1);
     }
     Ok(())
+}
+
+/// The array `--json` prints. `--available-only` trims it, as it does the
+/// text report; `results` itself stays whole for saving and the exit code.
+fn to_json(results: &[CheckResult], available_only: bool) -> serde_json::Result<String> {
+    let shown: Vec<&CheckResult> = results
+        .iter()
+        .filter(|r| !available_only || r.status == Status::Available)
+        .collect();
+    serde_json::to_string_pretty(&shown)
 }
 
 struct Target {

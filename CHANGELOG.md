@@ -11,6 +11,12 @@ is where a feature lands and a patch is everything else.
 
 ## [Unreleased]
 
+### Fixed
+
+- `--available-only` trims the `--json` array too. It only trimmed the text
+  report, so a script reading the JSON was handed taken domains as well.
+  Saved files and the exit code are unchanged.
+
 ## [0.1.10] — 2026-09-09
 
 ### Fixed
