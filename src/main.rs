@@ -603,7 +603,7 @@ async fn run() -> Result<()> {
     let results: Vec<CheckResult> = results.into_iter().map(|(_, r)| r).collect();
 
     if json {
-        println!("{}", serde_json::to_string_pretty(&results)?);
+        println!("{}", to_json(&results, available_only)?);
     }
 
     // Saving is opt-in; asking for a directory or an append is asking to save.
@@ -625,6 +625,16 @@ async fn run() -> Result<()> {
         std::process::exit(1);
     }
     Ok(())
+}
+
+/// The array `--json` prints. `--available-only` trims it, as it does the
+/// text report; `results` itself stays whole for saving and the exit code.
+fn to_json(results: &[CheckResult], available_only: bool) -> serde_json::Result<String> {
+    let shown: Vec<&CheckResult> = results
+        .iter()
+        .filter(|r| !available_only || r.status == Status::Available)
+        .collect();
+    serde_json::to_string_pretty(&shown)
 }
 
 struct Target {
@@ -1639,6 +1649,45 @@ mod tests {
             serde_json::to_string(&Status::Private).unwrap(),
             "\"private\""
         );
+    }
+
+    #[test]
+    fn available_only_trims_the_json_too() {
+        let result = |domain: &str, status| CheckResult {
+            domain: domain.into(),
+            tld: "com".into(),
+            status,
+            price: None,
+            method: Method::Rdap,
+            registry: None,
+            whois_server: None,
+            note: None,
+            details: None,
+            whois_raw: None,
+            rdap_raw: None,
+            dns: None,
+            register: None,
+            elapsed_ms: 0,
+        };
+        let results = [
+            result("apple.com", Status::Taken),
+            result("zzz.com", Status::Available),
+            result("login.com", Status::Private),
+            result("down.com", Status::Unknown),
+        ];
+        let domains = |available_only| {
+            let json = to_json(&results, available_only).unwrap();
+            let rows: Vec<serde_json::Value> = serde_json::from_str(&json).unwrap();
+            rows.iter()
+                .map(|r| r["domain"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(domains(true), ["zzz.com"]);
+        assert_eq!(
+            domains(false),
+            ["apple.com", "zzz.com", "login.com", "down.com"]
+        );
+        assert_eq!(to_json(&results[..1], true).unwrap(), "[]");
     }
 
     #[test]
